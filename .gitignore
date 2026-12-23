@@ -1,0 +1,22 @@
+# Generated packet captures (keep captures/.gitkeep)
+captures/*.pcap
+captures/*.pcapng
+*.pcap
+*.pcapng
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Environment files and secrets
+.env
+.env.*
+*.pem
+*.key
+
+# OS and editor metadata
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

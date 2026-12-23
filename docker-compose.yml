@@ -1,0 +1,84 @@
+services:
+  server-vuln:
+    build: ./server
+    environment:
+      - APP_MODE=vulnerable
+    networks:
+      labnet:
+        ipv4_address: 172.28.0.10
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1/status') === false ? 1 : 0);"]
+      interval: 3s
+      timeout: 2s
+      retries: 5
+
+  server-safe:
+    build: ./server
+    environment:
+      - APP_MODE=safe
+    networks:
+      labnet:
+        ipv4_address: 172.28.0.11
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1/status') === false ? 1 : 0);"]
+      interval: 3s
+      timeout: 2s
+      retries: 5
+
+  client:
+    build: ./client
+    depends_on:
+      server-vuln:
+        condition: service_healthy
+      server-safe:
+        condition: service_healthy
+    environment:
+      - TARGETS=http://172.28.0.10 http://172.28.0.11
+      - INTERVAL_SECONDS=3
+    networks:
+      labnet:
+        ipv4_address: 172.28.0.20
+
+  capture-vuln:
+    build: ./capture
+    network_mode: "service:server-vuln"
+    depends_on:
+      server-vuln:
+        condition: service_healthy
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    command: ["-i", "eth0", "-U", "-w", "/captures/vuln.pcap", "tcp", "port", "80"]
+    volumes:
+      - ./captures:/captures
+
+  capture-safe:
+    build: ./capture
+    network_mode: "service:server-safe"
+    depends_on:
+      server-safe:
+        condition: service_healthy
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    command: ["-i", "eth0", "-U", "-w", "/captures/safe.pcap", "tcp", "port", "80"]
+    volumes:
+      - ./captures:/captures
+
+  sqli-test:
+    build: ./sqli-test
+    profiles: ["manual"]
+    environment:
+      - TARGET_VULN=http://172.28.0.10
+      - TARGET_SAFE=http://172.28.0.11
+    networks:
+      labnet:
+        ipv4_address: 172.28.0.30
+
+networks:
+  labnet:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
